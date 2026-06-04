@@ -39,6 +39,8 @@ results = run_comparison(n=16, methods=['held_karp', 'nn_2opt'])
 | `greedy_insertion` | O(n³) | ❌ | any | Insertion heuristic |
 | `nn_2opt` | O(n²·k) | ❌ | any | Nearest neighbor + 2-opt local search |
 
+> **Want neural methods?** See the [Neural Methods](#neural-methods) section below for how to integrate GPU-based solvers (Attention Model, POMO, LEHD, etc.) into the fair comparison framework.
+
 ### Key Results (from our experiments)
 
 | n | Brute Force | Held-Karp | NN+2-opt | Speedup vs Brute | Speedup vs HK | Gap |
@@ -170,6 +172,73 @@ python3 tools/research_wiki.py ingest_paper research-wiki/ \
 The built-in solvers in this toolkit are **hardware-independent** (pure Python, CPU-only). To compare with GPU neural methods, run them on the same machine and use one of the standardization modes above.
 
 See the paper [*An Amortized Efficiency Threshold for Comparing Neural and Heuristic Solvers*](https://arxiv.org/abs/2605.14624) (Afifi, 2026) for a deeper analysis of the training-vs-inference cost debate.
+
+---
+
+## Neural Methods
+
+While this toolkit focuses on **hardware-independent** CPU solvers, the research wiki tracks the latest neural approaches. Here's how they fit into the landscape:
+
+### Neural Solver Taxonomy (2025–2026)
+
+| Category | Representative Methods | Speed (GPU) | Quality | Training Required |
+|----------|----------------------|-------------|---------|-------------------|
+| **Construction** | Attention Model, POMO, LEHD | ~0.1ms/instance | ~1-2% gap | ✅ Yes |
+| **Improvement** | Neural LNS, Irazusta 2026 | ~1ms/instance | < 1% gap | ✅ Yes |
+| **Search Guidance** | DyNACO, Cascaded TSP | Varies | ~2-5% gap | ✅ Yes |
+| **Graph Sparsification** | Lin 2026 + LKH | Same as LKH | < 0.5% gap | ✅ Yes |
+
+### Why Neural Methods Are Not in the Default Benchmark
+
+1. **Hardware dependency**: Performance varies 5-10× between GPU models (A100 vs RTX 4090)
+2. **Framework overhead**: PyTorch/TensorFlow startup > some solvers' total runtime
+3. **Batch effects**: Single-instance vs batched inference differs 100× in throughput
+4. **Energy ambiguity**: GPU peak power (300W+) vs CPU (65W) makes energy comparison unfair
+
+### How to Add Your Neural Solver
+
+```python
+from tsp_benchmark.benchmark import SOLVER_REGISTRY
+import torch
+
+class NeuralTSPSolver:
+    def __init__(self, model_path):
+        self.model = torch.load(model_path)
+        self.model.cuda()  # GPU required
+
+    def solve(self, dist):
+        # Your neural inference here
+        with torch.no_grad():
+            tour = self.model(torch.tensor(dist).cuda())
+        cost = self.tour_cost(dist, tour)
+        return cost, tour
+
+my_neural = NeuralTSPSolver("path/to/model.pt")
+
+SOLVER_REGISTRY['my_neural'] = {
+    'fn': lambda dist: my_neural.solve(dist),
+    'complexity': 'O(n^2)',  # forward pass
+    'optimal': False,
+    'max_n': float('inf'),
+    'hardware_dependent': True,  # Mark as GPU-dependent
+}
+
+from tsp_benchmark import run_comparison
+results = run_comparison(
+    n=100,
+    methods=['nn_2opt', 'my_neural'],
+)
+```
+
+### Key Papers in research-wiki
+
+| Paper | arXiv | Contribution |
+|-------|-------|-------------|
+| [Cascaded Large-Scale TSP](research-wiki/papers/lv2025_cascaded_tsp.md) | 2501.14285 | Unified neural guidance for population + local search |
+| [DyNACO](research-wiki/papers/tran2026_dynaco.md) | 2606.04039 | Dynamic neural guidance for ACO |
+| [Learning to Search](research-wiki/papers/irazusta2026_first_guess.md) | 2604.06940 | Learned local search policies |
+| [Offline Decision Transformers](research-wiki/papers/ohigashi2026_offline_dt_tsp.md) | 2603.25241 | Offline RL from heuristic trajectories |
+| [ML Graph Sparsification](research-wiki/papers/lin2026_graph_sparsification_tsp.md) | 2604.20236 | Learned edge selection for faster LKH |
 
 ---
 
