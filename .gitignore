@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data & outputs (user-generated, not version-controlled)
+data/
+outputs/
+results/*.csv
+results/*.json
+literature/
+*.pdf
+
+# Temporary files
+tmp/
+temp/
+*.tmp
